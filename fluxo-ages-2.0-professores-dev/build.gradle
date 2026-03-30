@@ -1,0 +1,93 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.0.3'
+	id 'io.spring.dependency-management' version '1.1.7'
+	id "com.github.jakemarsden.git-hooks" version "0.0.2"
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+description = 'Demo project for Spring Boot'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+gitHooks {
+    hooks = [
+        'pre-commit': 'check-style',
+		'commit-msg': 'validate-commit-msg -PcommitMsgFile=$1'
+    ]
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'com.auth0:java-jwt:4.4.0'
+	compileOnly 'org.projectlombok:lombok'
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	runtimeOnly 'org.postgresql:postgresql'
+	annotationProcessor 'org.projectlombok:lombok'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+tasks.register('check-style') {
+	group = 'verification'
+	description = 'Runs pre-commit checks without executing tests.'
+	dependsOn 'assemble'
+}
+
+tasks.register('validate-commit-msg') {
+	group = 'verification'
+	description = 'Validates commit message format (Conventional Commits).'
+
+	doLast {
+		def commitMsgFile = project.findProperty('commitMsgFile')
+		if (!commitMsgFile) {
+			throw new GradleException("Missing -PcommitMsgFile argument in commit-msg hook.")
+		}
+
+		def messageFile = file(commitMsgFile.toString())
+		if (!messageFile.exists()) {
+			throw new GradleException("Commit message file not found: ${messageFile}")
+		}
+
+		def firstLine = messageFile.readLines('UTF-8').find { it?.trim() }
+		if (!firstLine) {
+			throw new GradleException('Commit message cannot be empty.')
+		}
+
+		def conventionalCommitPattern = ~/^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-zA-Z0-9._-]+\))?!?: .+$/
+		if (!(firstLine ==~ conventionalCommitPattern)) {
+			throw new GradleException("Invalid commit message: '${firstLine}'. Use Conventional Commits (ex.: feat(auth): add login endpoint).")
+		}
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.fork = false
+	options.release = 17
+}
